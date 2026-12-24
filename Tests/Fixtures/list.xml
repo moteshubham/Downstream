@@ -1,0 +1,1 @@
+<rss version="2.0"><channel><title>My List</title><item><title>Clip 0</title><link>http://127.0.0.1:18296/index.m3u8?item=0</link></item><item><title>Clip 1</title><link>http://127.0.0.1:18296/missing.m3u8?item=1</link></item><item><title>Clip 2</title><link>http://127.0.0.1:18296/index.m3u8?item=2</link></item></channel></rss>

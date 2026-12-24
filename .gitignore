@@ -1,0 +1,11 @@
+.DS_Store
+.cache/
+.build/
+.swiftpm/
+.test/
+*.app/
+*.dSYM/
+.env
+.env.*
+!.env.example
+*.part
