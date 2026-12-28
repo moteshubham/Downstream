@@ -33,12 +33,18 @@ struct Video: Equatable, Sendable {
     // Fixed YouTube playlists have stable positions. Mixes can change between requests.
     var parallelPlaylist: Bool { listID?.hasPrefix("PL") == true }
 
-    func arguments(folder: String, quality: Int, preview: Bool, partition: Int? = nil) -> [String] {
+    func arguments(folder: String, quality: Int, preview: Bool, partition: Int? = nil, mode: OutputMode = .video) -> [String] {
         var args = ["--ignore-config", "--no-colors", "--no-warnings", "--socket-timeout", "20"]
         if isPlaylist {
             args += ["--yes-playlist", "--no-abort-on-error"]
         } else {
             args += ["--no-playlist", "--playlist-items", "1"]
+        }
+        if (preview && !isPlaylist) || (!preview && mode != .video) {
+            let stage = preview ? "" : "before_dl:"
+            // YouTube can return several MB of signed URLs for automatic translations.
+            let tracks = #"CAP:{"subtitles":%(subtitles|{})j,"automatic_captions":%(automatic_captions.{en,hi,mr}|{})j}"#
+            args += ["--print", stage + tracks]
         }
         if preview {
             if isPlaylist { args += ["--flat-playlist", "--playlist-items", "1"] }
@@ -56,13 +62,18 @@ struct Video: Equatable, Sendable {
             args += ["--no-simulate", "--newline", "--progress", "--progress-delta", "0.3",
                      "--progress-template", "download:PROGRESS:%(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s",
                      "--print", "before_dl:TITLE:%(title)s",
-                     "--print", "after_move:FILE:%(filepath)s",
-                     "--no-overwrites", "-P", folder,
-                     "-o", prefix + "%(title).150B [%(resolution)s].%(ext)s"]
-            // A target prefers the highest resolution below it, then the smallest above it.
-            let order = quality > 0 ? "res:\(quality)" : "res"
-            args += ["-f", "bv*+ba/b/bv", "--merge-output-format", "mp4", "--remux-video", "mp4",
-                     "--format-sort-force", "-S", "vcodec:h264,lang,\(order),fps,acodec:aac"]
+                     "--no-overwrites", "-P", folder]
+            if mode == .transcript {
+                args += ["--skip-download", "--print", "before_dl:TEXT:%(_filename)j",
+                         "-o", prefix + "%(title).150B.%(ext)s"]
+            } else {
+                args += ["--print", "after_move:FILE:%(filepath)s",
+                         "-o", prefix + "%(title).150B [%(resolution)s].%(ext)s"]
+                // A target prefers the highest resolution below it, then the smallest above it.
+                let order = quality > 0 ? "res:\(quality)" : "res"
+                args += ["-f", "bv*+ba/b/bv", "--merge-output-format", "mp4", "--remux-video", "mp4",
+                         "--format-sort-force", "-S", "vcodec:h264,lang,\(order),fps,acodec:aac"]
+            }
         }
         if let partition { args += ["--playlist-items", "\(partition)::2"] }
         if parallelPlaylist, let listID, var direct = URLComponents(string: "https://www.youtube.com/playlist") {

@@ -19,13 +19,15 @@ struct QueueItem: View {
                     Text(job.title.isEmpty ? job.link : job.title)
                         .fontWeight(.medium).lineLimit(1).truncationMode(.middle).help(job.link)
                     let quality = job.quality == 0 ? "Best" : "\(job.quality)p"
-                    Text(quality + " · " + URL(filePath: job.folder).lastPathComponent)
+                    let format = job.mode == .transcript ? "TXT" : quality + (job.mode == .both ? " + TXT" : "")
+                    Text(format + " · " + URL(filePath: job.folder).lastPathComponent)
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1).help(job.folder)
                 }
                 Spacer()
                 if let action {
                     Button(action, action: perform).controlSize(.small)
                 } else if let saved = job.saved {
+                    if job.results.isEmpty, let file = job.transcript { CopyTranscript(file: file) }
                     Button("Show in Finder") {
                         NSWorkspace.shared.activateFileViewerSelecting([saved])
                     }.controlSize(.small)

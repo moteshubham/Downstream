@@ -6,11 +6,11 @@ final class DownloadQueue {
     var waiting: [Transfer] = []
     var finished: [Transfer] = []
 
-    func enqueue(_ draft: Transfer, folder: String, quality: Int) {
+    func enqueue(_ draft: Transfer, folder: String, quality: Int, mode: OutputMode) {
         let videos = draft.videos
         guard !videos.isEmpty else { return }
         for video in videos {
-            let job = Transfer(video: video, folder: folder, quality: quality)
+            let job = Transfer(video: video, folder: folder, quality: quality, mode: mode)
             if videos.count == 1 {
                 job.thumbnail = draft.thumbnail
                 if draft.title != "Checking link…" && draft.title != "Preview unavailable" {

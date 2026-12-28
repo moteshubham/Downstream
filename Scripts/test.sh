@@ -4,6 +4,8 @@ cd "$(dirname "$0")/.."
 mkdir -p .cache .test
 swiftc -swift-version 6 -module-cache-path .cache \
     Sources/Video.swift Sources/Downloader.swift Sources/PlaylistReport.swift \
+    Sources/Transcript.swift Sources/DownloadDestination.swift Sources/DownloadWorker.swift \
+    Sources/Transfer.swift Sources/DownloadQueue.swift Sources/DownloadIssue.swift \
     Tests/Smoke.swift -o .test/smoke
 python3 - <<'PY'
 import http.server
@@ -14,7 +16,9 @@ import threading
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
-        if self.path == "/list.xml":
+        if self.path == "/limited.vtt":
+            self.send_error(429)
+        elif self.path == "/list.xml":
             with open("Tests/Fixtures/list.xml") as fixture:
                 data = fixture.read().replace("18296", str(self.server.server_address[1])).encode()
             self.send_response(200)

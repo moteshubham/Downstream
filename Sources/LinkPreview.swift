@@ -44,7 +44,55 @@ struct LinkPreview: View {
                 }
             }
             Spacer(minLength: 0)
+            if let caption = model.caption {
+                VStack(alignment: .trailing, spacing: 5) {
+                    Text(caption.label).font(.caption).foregroundStyle(.secondary)
+                    CopyTranscript(caption: caption)
+                }
+            } else if !video.isPlaylist && !model.title.isEmpty && model.title != "Checking link…" && model.title != "Preview unavailable" {
+                Text("No caption").font(.caption).foregroundStyle(.secondary)
+            }
         }
         .padding(.top, 4)
+    }
+}
+
+struct CopyTranscript: View {
+    var caption: Caption?
+    var file: URL?
+    @ViewState private var copying = false
+    @ViewState private var label = "Copy Transcript"
+    @ViewState private var issue: String?
+
+    var body: some View {
+        Button(copying ? "Copying…" : label) { copying = true }
+            .controlSize(.small).disabled(copying)
+            .task(id: label) {
+                guard label != "Copy Transcript" else { return }
+                try? await Task.sleep(for: .seconds(2))
+                if !Task.isCancelled { label = "Copy Transcript" }
+            }
+            .alert("Couldn’t copy transcript", isPresented: Binding(
+                get: { issue != nil }, set: { if !$0 { issue = nil } }
+            )) { Button("OK") { issue = nil } } message: { Text(issue ?? "") }
+            .task(id: copying) {
+                guard copying else { return }
+                defer { copying = false }
+                do {
+                    let text: String
+                    if let file {
+                        text = try await Task.detached { try String(contentsOf: file, encoding: .utf8) }.value
+                    } else if let caption {
+                        text = try await caption.text()
+                    } else { return }
+                    try Task.checkCancellation()
+                    NSPasteboard.general.clearContents()
+                    label = NSPasteboard.general.setString(text, forType: .string) ? "Copied" : "Copy failed"
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    issue = error.localizedDescription
+                    label = "Copy Transcript"
+                }
+            }
     }
 }

@@ -17,6 +17,11 @@ struct PlaylistResults: View {
                                 Button("\(state) · \(entry.resolution)") {
                                     NSWorkspace.shared.activateFileViewerSelecting([file])
                                 }.buttonStyle(.link).help(file.path)
+                                if !entry.captionStatus.isEmpty {
+                                    Text(entry.captionStatus).font(.caption).foregroundStyle(.secondary)
+                                }
+                            } else if !entry.captionStatus.isEmpty {
+                                Text("Skipped · " + entry.captionStatus).foregroundStyle(.orange)
                             } else {
                                 Text("Skipped · " + DownloadIssue.explain(entry.details))
                                     .foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
@@ -28,6 +33,7 @@ struct PlaylistResults: View {
                             }
                         }
                         Spacer()
+                        if let file = entry.transcript { CopyTranscript(file: file) }
                     }
                     Divider()
                 }

@@ -1,15 +1,21 @@
 # Downstream
 
-Downstream is a SwiftUI app for saving videos and YouTube playlists on a Mac. It runs [yt-dlp](https://github.com/yt-dlp/yt-dlp) for you. Choose a smaller file for a quick review or a higher resolution for editing, then queue more links while the first download runs. The app remembers your quality and folder so you can skip typing Terminal commands for each video.
+Downstream is a SwiftUI app for saving videos, transcripts and YouTube playlists on a Mac. It runs [yt-dlp](https://github.com/yt-dlp/yt-dlp) for you. Choose a smaller file for a quick review or a higher resolution for editing, then queue more links while the first download runs. The app remembers your quality and folder so you can skip typing Terminal commands for each video.
 
 ## Download a video or playlist
 
 1. Paste a public video link. Check the thumbnail, title, channel and duration when available. For a batch, separate links with spaces or new lines.
-2. Choose **Quality** and **Save to**. The defaults are 720p and `~/Downloads/YT-DLP`.
+2. Choose **Video** (default), **Transcript (.txt)** or **Video + Transcript**. Choose **Quality** for video and **Save to** for any output. The defaults are 720p and `~/Downloads/YT-DLP`.
 3. Click **Download**. Use **Add to Queue** for more links. Each entry keeps the settings you chose when adding it.
 4. Follow progress, cancel an active job or remove a waiting one. Open **Playlist results** to see saved and skipped videos, or **Show in Finder** to locate the output.
 
 Keep the main window open while downloading. Closing it cancels active work and clears waiting jobs. The queue and results live in memory for this session.
+
+## Copy or save a transcript
+
+Use **Copy Transcript** in a single video preview to paste the text into a chat or notes without saving a file. You can also copy from saved results. Transcript-only jobs skip the video transfer. Each playlist entry gets its own caption check.
+
+Downstream reads existing VTT or SRT captions in English, then Hindi, then Marathi, preferring creator tracks within each language. Automatic tracks can include translations. **No caption** means no supported track was found. A missing or failed transcript leaves the video intact. The app does not transcribe audio.
 
 ## What gets saved
 

@@ -9,6 +9,47 @@ import Foundation
         let folder = URL.temporaryDirectory.appending(path: "Downstream-tests-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         let video = Video(host + "/index.m3u8")!
+        let track = #"[{"ext":"vtt","url":"https://example.org/text.vtt"}]"#
+        let meta = #"{"automatic_captions":{"en":\#(track)},"subtitles":{"hi":\#(track)}}"#
+        precondition(Caption.select(meta)?.label == "English · Auto")
+        precondition(Caption.select(meta.replacingOccurrences(of: "hi", with: "en-US"))?.label == "English")
+        precondition(Caption.select(#"{"subtitles":{"mr":\#(track)}}"#)?.label == "Marathi")
+        precondition(Caption.select(#"{"subtitles":{"fr":\#(track)}}"#) == nil)
+        let limited = Caption(language: "English", automatic: true, url: URL(string: host + "/limited.vtt")!)
+        do {
+            _ = try await limited.text()
+            fatalError("Expected a caption rate limit")
+        } catch Caption.FetchError.limited {}
+        let captioned = Video(host + "/captioned.m3u8")!
+        let preview = DownloadWorker(partition: nil, mode: .video)
+        await preview.run(captioned, folder: "", quality: 0, preview: true)
+        precondition(preview.caption?.label == "Hindi")
+        for mode in [OutputMode.transcript, .both] {
+            let worker = DownloadWorker(partition: nil, mode: mode)
+            let path = folder.appending(path: mode.rawValue).path
+            await worker.run(captioned, folder: path, quality: 360, preview: false)
+            guard let file = worker.transcript else { fatalError(worker.failure + worker.captionStatus) }
+            let text = try String(contentsOf: file, encoding: .utf8)
+            precondition(text == "नमस्ते\nA & B" && worker.caption?.language == "Hindi")
+            let names = try FileManager.default.contentsOfDirectory(atPath: path)
+            precondition(names.count == (mode == .both ? 2 : 1))
+            let missing = DownloadWorker(partition: nil, mode: mode)
+            await missing.run(video, folder: path, quality: 360, preview: false)
+            precondition(missing.captionStatus == "No caption" && (missing.output != nil) == (mode == .both))
+        }
+        let queue = DownloadQueue()
+        let draft = Transfer()
+        let queueFolder = folder.appending(path: "queue").path
+        draft.link = video.url.absoluteString + " " + captioned.url.absoluteString
+        queue.enqueue(draft, folder: queueFolder, quality: 0, mode: .transcript)
+        draft.link = captioned.url.absoluteString
+        queue.enqueue(draft, folder: queueFolder, quality: 360, mode: .both)
+        precondition(draft.link.isEmpty && queue.waiting.count == 2)
+        while queue.active != nil { try await Task.sleep(for: .milliseconds(100)) }
+        precondition(queue.finished.map(\.mode) == [.both, .transcript, .transcript])
+        precondition(queue.finished.last?.status == "No caption")
+        precondition(queue.finished.compactMap(\.transcript).count == 2)
+        precondition(queue.finished.first?.saved?.pathExtension == "mp4")
         for quality in [-1, 360, 0, 144, 480] {
             let job = Downloader()
             let args = video.arguments(folder: folder.appending(path: "single").path, quality: quality, preview: quality == -1)

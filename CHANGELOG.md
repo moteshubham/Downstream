@@ -1,5 +1,10 @@
 # Downstream
 
+## 1.5.0 (7)
+
+- Save a plain-text transcript on its own or alongside a video, including for playlists.
+- Copy transcripts from previews or saved results. Captions are selected in English, Hindi, then Marathi order.
+
 ## 1.4.3 (6)
 
 - Prefer H.264 video and AAC audio in MP4 for Mac playback and editing. Choose the preferred resolution within available H.264 streams.

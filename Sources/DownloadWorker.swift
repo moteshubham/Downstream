@@ -3,6 +3,10 @@ import SwiftUI
 @Observable @MainActor
 final class DownloadWorker: Identifiable {
     let process = Downloader()
+    let mode: OutputMode
+    var caption: Caption?
+    var transcript: URL?
+    var captionStatus = ""
     var report: PlaylistReport
     var title = ""
     var thumbnail: URL?
@@ -15,7 +19,8 @@ final class DownloadWorker: Identifiable {
     var failure = ""
     var successful = false
 
-    init(partition: Int?) {
+    init(partition: Int?, mode: OutputMode) {
+        self.mode = mode
         report = PlaylistReport(partition: partition)
     }
 
@@ -32,19 +37,36 @@ final class DownloadWorker: Identifiable {
                 }
             }
             let args = video.arguments(folder: destination?.staging.path ?? folder, quality: quality,
-                                       preview: preview, partition: report.partition)
+                                       preview: preview, partition: report.partition, mode: mode)
             for await rawLine in try process.lines(args) {
                 guard !Task.isCancelled else { return }
+                if rawLine.hasPrefix("CAP:") {
+                    let json = String(rawLine.dropFirst(4))
+                    caption = await Task.detached(priority: .utility) { Caption.select(json) }.value
+                    continue
+                }
+                if rawLine.hasPrefix("TEXT:"), let destination,
+                   let path = try? JSONDecoder().decode(String.self, from: Data(rawLine.dropFirst(5).utf8)) {
+                    await saveTranscript(for: URL(filePath: path), in: destination)
+                    continue
+                }
                 var line = rawLine
                 if rawLine.hasPrefix("FILE:"), let destination {
                     do {
-                        let saved = try destination.save(String(rawLine.dropFirst(5)))
+                        let path = String(rawLine.dropFirst(5))
+                        let saved = try destination.save(path)
+                        if mode == .both {
+                            let sibling = URL(filePath: path).deletingLastPathComponent()
+                                .appending(path: saved.lastPathComponent)
+                            await saveTranscript(for: sibling, in: destination)
+                        }
                         line = "FILE:" + saved.path
                     } catch {
                         line = "ERROR: Couldn’t save the finished file. " + error.localizedDescription
                     }
                 }
                 if video.isPlaylist && !preview, let position = report.consume(line) {
+                    caption = nil
                     item = position
                     title = ""
                     fraction = nil
@@ -82,6 +104,32 @@ final class DownloadWorker: Identifiable {
         report.finish()
         fraction = 1
         status = successful ? "Finished" : "Finished with errors"
+    }
+
+    private func saveTranscript(for source: URL, in destination: DownloadDestination) async {
+        transcript = nil
+        captionStatus = "No caption"
+        if let caption {
+            status = "Fetching transcript…"
+            do {
+                let text = try await caption.text()
+                try Task.checkCancellation()
+                let path = source.deletingPathExtension().appendingPathExtension("txt").standardizedFileURL
+                guard path.path.hasPrefix(destination.staging.path + "/") else {
+                    throw CocoaError(.fileWriteInvalidFileName)
+                }
+                try FileManager.default.createDirectory(at: path.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try Data(text.utf8).write(to: path, options: .withoutOverwriting)
+                transcript = try destination.save(path.path)
+                if mode == .transcript { output = transcript }
+                captionStatus = caption.label + " transcript"
+            } catch let issue as Caption.FetchError {
+                captionStatus = issue.localizedDescription
+            } catch {
+                captionStatus = "Couldn’t fetch or save the transcript. Try again."
+            }
+        }
+        report.recordCaption(transcript, status: captionStatus, only: mode == .transcript)
     }
 
     private func progress(_ line: String) {

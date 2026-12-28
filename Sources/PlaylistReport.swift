@@ -5,6 +5,8 @@ struct PlaylistReport {
         let id: Int
         var title: String
         var file: URL?
+        var transcript: URL?
+        var captionStatus = ""
         var details = ""
         var resolution = ""
         var existing = false
@@ -48,6 +50,15 @@ struct PlaylistReport {
             current?.file = URL(filePath: String(line.dropFirst(5)))
         }
         return nil
+    }
+
+    mutating func recordCaption(_ url: URL?, status: String, only: Bool) {
+        current?.transcript = url
+        current?.captionStatus = status
+        if only {
+            current?.file = url
+            current?.resolution = "TXT"
+        }
     }
 
     mutating func finish() {

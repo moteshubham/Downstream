@@ -1,11 +1,15 @@
 import SwiftUI
 
+// Use the property wrapper because Command Line Tools omit the SwiftUI State macro plugin.
+typealias ViewState<Value> = SwiftUI.State<Value>
+
 struct ContentView: View {
     @Environment(\.openWindow) private var openWindow
     @Bindable var model: Transfer
     let queue: DownloadQueue
     @AppStorage("quality") private var quality = 720
     @AppStorage("destination") private var folder = URL.downloadsDirectory.appending(path: "YT-DLP").path
+    @ViewState private var mode = OutputMode.video
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -17,7 +21,7 @@ struct ContentView: View {
                     .background(.blue.gradient, in: .rect(cornerRadius: 13))
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Downstream").font(.title.bold())
-                    Text("Download videos and YouTube playlists").foregroundStyle(.secondary)
+                    Text("Save videos, playlists and transcripts").foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button("v" + ReleaseNotes.version) { openWindow(id: "releases") }
@@ -53,17 +57,22 @@ struct ContentView: View {
                 }
             }
             VStack(spacing: 13) {
-                HStack {
-                    Label("Quality", systemImage: "slider.horizontal.3")
-                    Spacer()
-                    Picker("Quality", selection: $quality) {
-                        ForEach(Video.qualities, id: \.self) { value in
-                            Text(value == 0 ? "Best available" : "Preferred \(value)p").tag(value)
-                        }
-                    }.labelsHidden().fixedSize()
-                        .help("Each video uses the highest quality up to your preference, or the lowest available if all are higher.")
+                Picker("Output", selection: $mode) {
+                    ForEach(OutputMode.allCases, id: \.self) { Text($0.rawValue) }
+                }.pickerStyle(.segmented).labelsHidden()
+                if mode != .transcript {
+                    HStack {
+                        Label("Quality", systemImage: "slider.horizontal.3")
+                        Spacer()
+                        Picker("Quality", selection: $quality) {
+                            ForEach(Video.qualities, id: \.self) { value in
+                                Text(value == 0 ? "Best available" : "Preferred \(value)p").tag(value)
+                            }
+                        }.labelsHidden().fixedSize()
+                            .help("Each video uses the highest quality up to your preference, or the lowest available if all are higher.")
+                    }
+                    Divider()
                 }
-                Divider()
                 HStack {
                     Label("Save to", systemImage: "folder")
                     Spacer()
@@ -105,7 +114,7 @@ struct ContentView: View {
     }
 
     private func download() {
-        queue.enqueue(model, folder: folder, quality: quality)
+        queue.enqueue(model, folder: folder, quality: quality, mode: mode)
         focused = true
     }
     private func paste() {

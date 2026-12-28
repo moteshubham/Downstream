@@ -4,10 +4,14 @@ import SwiftUI
 final class Transfer: Identifiable {
     let folder: String
     let quality: Int
+    let mode: OutputMode
+    var caption: Caption?
+    var transcript: URL?
 
-    init(video: Video? = nil, folder: String = "", quality: Int = 0) {
+    init(video: Video? = nil, folder: String = "", quality: Int = 0, mode: OutputMode = .video) {
         self.folder = folder
         self.quality = quality
+        self.mode = mode
         self.link = video?.url.absoluteString ?? ""
     }
 
@@ -48,6 +52,7 @@ final class Transfer: Identifiable {
         cancel()
         title = ""
         thumbnail = nil
+        caption = nil
         author = ""
         length = ""
         status = ""
@@ -78,8 +83,8 @@ final class Transfer: Identifiable {
             if preview { try? await Task.sleep(for: .milliseconds(600)) }
             guard !Task.isCancelled else { return }
             let parallel = video.parallelPlaylist && !preview
-            let first = DownloadWorker(partition: parallel ? 1 : nil)
-            let second = parallel ? DownloadWorker(partition: 2) : nil
+            let first = DownloadWorker(partition: parallel ? 1 : nil, mode: mode)
+            let second = parallel ? DownloadWorker(partition: 2, mode: mode) : nil
             workers = [first, second].compactMap { $0 }
             async let other = second?.run(video, folder: folder, quality: quality, preview: preview)
             await first.run(video, folder: folder, quality: quality, preview: preview)
@@ -93,6 +98,7 @@ final class Transfer: Identifiable {
             workers = []
             if !first.title.isEmpty && (preview || !video.isPlaylist) { title = first.title }
             if preview {
+                caption = first.caption
                 thumbnail = first.thumbnail
                 author = first.author
                 length = first.length
@@ -108,11 +114,16 @@ final class Transfer: Identifiable {
             busy = false
             status = ""
             details = failure
+            transcript = first.transcript
             if video.isPlaylist, !results.isEmpty {
                 saved = output?.deletingLastPathComponent()
                 let count = results.filter { $0.file != nil }.count
                 let skipped = results.count - count
                 status = "Saved \(count) · Skipped \(skipped)"
+                if mode == .both {
+                    let texts = results.filter { $0.transcript != nil }.count
+                    status += " · Transcripts: \(texts)"
+                }
                 if title.isEmpty { title = "Playlist results" }
                 if total > results.count {
                     error = "The playlist stopped with \(total - results.count) videos unprocessed."
@@ -121,7 +132,9 @@ final class Transfer: Identifiable {
                 }
             } else if let output, successful, failure.isEmpty {
                 saved = output
-                status = "Saved"
+                status = mode == .video ? "Saved" : "Saved · " + first.captionStatus
+            } else if mode == .transcript && successful && failure.isEmpty && !first.captionStatus.isEmpty {
+                status = first.captionStatus
             } else {
                 error = DownloadIssue.explain(failure)
             }
