@@ -40,7 +40,7 @@ struct Video: Equatable, Sendable {
         } else {
             args += ["--no-playlist", "--playlist-items", "1"]
         }
-        if (preview && !isPlaylist) || (!preview && mode != .video) {
+        if (preview && !isPlaylist) || (!preview && (mode == .transcript || mode == .both)) {
             let stage = preview ? "" : "before_dl:"
             // YouTube can return several MB of signed URLs for automatic translations.
             let tracks = #"CAP:{"subtitles":%(subtitles|{})j,"automatic_captions":%(automatic_captions.{en,hi,mr}|{})j}"#
@@ -65,6 +65,10 @@ struct Video: Equatable, Sendable {
                      "--no-overwrites", "-P", folder]
             if mode == .transcript {
                 args += ["--skip-download", "--print", "before_dl:TEXT:%(_filename)j",
+                         "-o", prefix + "%(title).150B.%(ext)s"]
+            } else if mode == .audio {
+                args += ["-f", "ba/b", "--extract-audio", "--audio-format", "mp3", "--audio-quality", "0",
+                         "--print", "after_move:FILE:%(filepath)s",
                          "-o", prefix + "%(title).150B.%(ext)s"]
             } else {
                 args += ["--print", "after_move:FILE:%(filepath)s",

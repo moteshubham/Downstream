@@ -2,6 +2,7 @@ import Foundation
 
 enum OutputMode: String, CaseIterable {
     case video = "Video"
+    case audio = "Audio (MP3)"
     case transcript = "Transcript (.txt)"
     case both = "Video + Transcript"
 }

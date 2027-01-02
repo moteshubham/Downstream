@@ -1,11 +1,11 @@
 # Downstream
 
-Downstream is a SwiftUI app for saving videos, transcripts and YouTube playlists on a Mac. It runs [yt-dlp](https://github.com/yt-dlp/yt-dlp) for you. Choose a smaller file for a quick review or a higher resolution for editing, then queue more links while the first download runs. The app remembers your quality and folder so you can skip typing Terminal commands for each video.
+Downstream is a SwiftUI app for saving videos, MP3 audio, transcripts and YouTube playlists on a Mac. It runs [yt-dlp](https://github.com/yt-dlp/yt-dlp) for you. Choose a smaller file for a quick review or a higher resolution for editing, then queue more links while the first download runs. The app remembers your quality and folder so you can skip typing Terminal commands for each video.
 
 ## Download a video or playlist
 
-1. Paste a public video link. Check the thumbnail, title, channel and duration when available. For a batch, separate links with spaces or new lines.
-2. Choose **Video** (default), **Transcript (.txt)** or **Video + Transcript**. Choose **Quality** for video and **Save to** for any output. The defaults are 720p and `~/Downloads/YT-DLP`.
+1. Paste a public video link or drag it from Safari into the link field. Check the thumbnail, title, channel and duration when available. For a batch, separate links with spaces or new lines.
+2. Choose **Video** (default), **Audio (MP3)**, **Transcript (.txt)** or **Video + Transcript**. Choose **Quality** for video and **Save to** for any output. The defaults are 720p and `~/Downloads/YT-DLP`.
 3. Click **Download**. Use **Add to Queue** for more links. Each entry keeps the settings you chose when adding it.
 4. Follow progress, cancel an active job or remove a waiting one. Open **Playlist results** to see saved and skipped videos, or **Show in Finder** to locate the output.
 
@@ -20,6 +20,7 @@ Downstream reads existing VTT or SRT captions in English, then Hindi, then Marat
 ## What gets saved
 
 - **Playlists.** A YouTube watch link with a `list` parameter selects the playlist. The preview shows the first video's thumbnail and the count when available. Downstream creates a folder named after the playlist and numbers files in source order. Standard YouTube playlists can download two entries at once.
+- **Audio (MP3).** Click **Download MP3** to save audio alone. Downstream prefers an audio-only stream and uses FFmpeg to extract audio from a combined stream when needed. Playlists produce one MP3 per entry.
 - **Quality.** Choose 144p through 2160p or **Best available**. Within preferred streams, Downstream favors the highest resolution up to your target, then the lowest higher option. A missing resolution alone won't skip a video.
 - **Playback.** Downstream prefers H.264 and AAC and requests MP4. Other codecs can appear when a site offers limited formats. Remuxing changes the container and preserves the codecs.
 - **Names.** A typical file is `Lesson [1280x720].mp4`. If that name is taken, the next copy gets ` (2)` before the extension.

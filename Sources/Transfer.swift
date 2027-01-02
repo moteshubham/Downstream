@@ -132,7 +132,7 @@ final class Transfer: Identifiable {
                 }
             } else if let output, successful, failure.isEmpty {
                 saved = output
-                status = mode == .video ? "Saved" : "Saved · " + first.captionStatus
+                status = mode == .both || mode == .transcript ? "Saved · " + first.captionStatus : "Saved"
             } else if mode == .transcript && successful && failure.isEmpty && !first.captionStatus.isEmpty {
                 status = first.captionStatus
             } else {

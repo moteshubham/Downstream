@@ -19,7 +19,12 @@ struct QueueItem: View {
                     Text(job.title.isEmpty ? job.link : job.title)
                         .fontWeight(.medium).lineLimit(1).truncationMode(.middle).help(job.link)
                     let quality = job.quality == 0 ? "Best" : "\(job.quality)p"
-                    let format = job.mode == .transcript ? "TXT" : quality + (job.mode == .both ? " + TXT" : "")
+                    let format = switch job.mode {
+                    case .audio: "MP3"
+                    case .video: quality
+                    case .both: quality + " + TXT"
+                    case .transcript: "TXT"
+                    }
                     Text(format + " · " + URL(filePath: job.folder).lastPathComponent)
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1).help(job.folder)
                 }

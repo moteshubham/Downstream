@@ -1,5 +1,10 @@
 # Downstream
 
+## 1.6.0 (8)
+
+- Choose Audio (MP3) to save just the sound from a video or playlist.
+- Drag links from Safari into the link field or use Paste to insert the web address.
+
 ## 1.5.0 (7)
 
 - Save a plain-text transcript on its own or alongside a video, including for playlists.

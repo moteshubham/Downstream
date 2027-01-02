@@ -3,7 +3,7 @@ set -eu
 cd "$(dirname "$0")/.."
 mkdir -p .cache .test
 swiftc -swift-version 6 -module-cache-path .cache \
-    Sources/Video.swift Sources/Downloader.swift Sources/PlaylistReport.swift \
+    Sources/LinkInput.swift Sources/Video.swift Sources/Downloader.swift Sources/PlaylistReport.swift \
     Sources/Transcript.swift Sources/DownloadDestination.swift Sources/DownloadWorker.swift \
     Sources/Transfer.swift Sources/DownloadQueue.swift Sources/DownloadIssue.swift \
     Tests/Smoke.swift -o .test/smoke
@@ -14,9 +14,21 @@ import socketserver
 import subprocess
 import threading
 
+clip = subprocess.check_output([
+    "ffmpeg", "-v", "error", "-i", "Tests/Fixtures/3600.ts", "-f", "lavfi",
+    "-i", "sine=frequency=440:duration=1", "-c:v", "copy", "-c:a", "aac",
+    "-movflags", "frag_keyframe+empty_moov", "-f", "mp4", "pipe:1"
+])
+
 class Handler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
-        if self.path == "/limited.vtt":
+        if self.path == "/sound.mp4":
+            self.send_response(200)
+            self.send_header("Content-Type", "video/mp4")
+            self.send_header("Content-Length", str(len(clip)))
+            self.end_headers()
+            self.wfile.write(clip)
+        elif self.path == "/limited.vtt":
             self.send_error(429)
         elif self.path == "/list.xml":
             with open("Tests/Fixtures/list.xml") as fixture:

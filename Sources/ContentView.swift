@@ -21,7 +21,7 @@ struct ContentView: View {
                     .background(.blue.gradient, in: .rect(cornerRadius: 13))
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Downstream").font(.title.bold())
-                    Text("Save videos, playlists and transcripts").foregroundStyle(.secondary)
+                    Text("Save videos, audio, playlists and transcripts").foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button("v" + ReleaseNotes.version) { openWindow(id: "releases") }
@@ -33,7 +33,7 @@ struct ContentView: View {
             VStack(alignment: .leading, spacing: 9) {
                 HStack(spacing: 10) {
                     Image(systemName: "link").foregroundStyle(.secondary)
-                    TextField("Paste one or more links", text: $model.link, axis: .vertical)
+                    TextField("Paste or drop links", text: $model.link, axis: .vertical)
                         .lineLimit(1...(model.link.contains(where: \.isNewline) ? 3 : 1))
                         .textFieldStyle(.plain).focused($focused)
                         .accessibilityLabel("Video link")
@@ -47,6 +47,13 @@ struct ContentView: View {
                 .padding(10)
                 .background(.background, in: .rect(cornerRadius: 12))
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(focused ? Color.accentColor : Color.secondary.opacity(0.25)))
+                .contentShape(Rectangle())
+                .onDrop(of: [.url, .plainText], isTargeted: nil) { providers in
+                    LinkInput.drop(providers) { text in
+                        model.link = text
+                        focused = true
+                    }
+                }
                 if let video = model.video {
                     LinkPreview(video: video, model: model)
                         .id(video.url)
@@ -60,7 +67,7 @@ struct ContentView: View {
                 Picker("Output", selection: $mode) {
                     ForEach(OutputMode.allCases, id: \.self) { Text($0.rawValue) }
                 }.pickerStyle(.segmented).labelsHidden()
-                if mode != .transcript {
+                if mode == .video || mode == .both {
                     HStack {
                         Label("Quality", systemImage: "slider.horizontal.3")
                         Spacer()
@@ -109,6 +116,10 @@ struct ContentView: View {
     private var buttonTitle: String {
         let count = model.videos.count
         if queue.active != nil { return count > 1 ? "Add \(count) to Queue" : "Add to Queue" }
+        if mode == .audio {
+            if count > 1 { return "Download \(count) as MP3" }
+            return model.video?.isPlaylist == true ? "Download Playlist as MP3" : "Download MP3"
+        }
         if count > 1 { return "Download \(count) Links" }
         return model.video?.isPlaylist == true ? "Download Playlist" : "Download"
     }
@@ -118,7 +129,8 @@ struct ContentView: View {
         focused = true
     }
     private func paste() {
-        if let text = NSPasteboard.general.string(forType: .string) { model.link = text }
+        if let text = LinkInput.paste(.general) { model.link = text }
+        focused = true
     }
     private func chooseFolder() {
         let panel = NSOpenPanel()

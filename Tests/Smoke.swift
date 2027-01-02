@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 @main struct Smoke {
     static func main() async throws {
         precondition(Video("youtu.be/abc")?.source == "YouTube")
@@ -9,6 +9,34 @@ import Foundation
         let folder = URL.temporaryDirectory.appending(path: "Downstream-tests-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         let video = Video(host + "/index.m3u8")!
+        let address = host + "/sound.mp4"
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        board.setString("Page title", forType: .string)
+        board.setString(address, forType: .URL)
+        precondition(LinkInput.paste(board) == address)
+        let safari = NSItemProvider(object: URL(string: address)! as NSURL)
+        safari.registerObject("Page title" as NSString, visibility: .all)
+        var dropped = ""
+        precondition(LinkInput.drop([safari, NSItemProvider(object: host as NSString)]) { dropped = $0 })
+        for _ in 0..<100 where dropped.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+        precondition(dropped == address + "\n" + host)
+
+        let audio = DownloadWorker(partition: nil, mode: .audio)
+        let audioPath = folder.appending(path: "audio").path
+        await audio.run(Video(address)!, folder: audioPath, quality: 720, preview: false)
+        guard let mp3 = audio.output else { fatalError(audio.failure) }
+        let filesSaved = try FileManager.default.contentsOfDirectory(atPath: audioPath)
+        precondition(mp3.pathExtension == "mp3" && filesSaved == [mp3.lastPathComponent])
+        let probe = Process()
+        probe.executableURL = URL(filePath: "/usr/bin/env")
+        probe.arguments = ["ffprobe", "-v", "error", "-show_entries", "stream=codec_name", "-of", "csv=p=0", mp3.path]
+        let streams = Pipe()
+        probe.standardOutput = streams
+        try probe.run()
+        probe.waitUntilExit()
+        precondition(probe.terminationStatus == 0 && streams.fileHandleForReading.readDataToEndOfFile() == Data("mp3\n".utf8))
+
         let track = #"[{"ext":"vtt","url":"https://example.org/text.vtt"}]"#
         let meta = #"{"automatic_captions":{"en":\#(track)},"subtitles":{"hi":\#(track)}}"#
         precondition(Caption.select(meta)?.label == "English · Auto")
